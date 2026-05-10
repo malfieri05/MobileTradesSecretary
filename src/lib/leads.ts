@@ -88,7 +88,9 @@ export function buildLeadFromRetellCall(
   return record;
 }
 
-export type SaveLeadResult = { ok: true; stored: boolean } | { ok: false; error: string };
+export type SaveLeadResult =
+  | { ok: true; stored: boolean; leadId?: string }
+  | { ok: false; error: string };
 
 export async function saveLead(lead: LeadRecord): Promise<SaveLeadResult> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -139,14 +141,18 @@ export async function saveLead(lead: LeadRecord): Promise<SaveLeadResult> {
     addIfPresent("transcript", lead.transcript);
     addIfPresent("disconnection_reason", lead.disconnection_reason);
 
-    const { error } = await supabase.from("leads").upsert(row, {
-      onConflict: "retell_call_id",
-    });
+    const { data, error } = await supabase
+      .from("leads")
+      .upsert(row, { onConflict: "retell_call_id" })
+      .select("id")
+      .maybeSingle();
 
     if (error) {
       return { ok: false, error: error.message };
     }
-    return { ok: true, stored: true };
+
+    const leadId = data?.id != null ? String(data.id) : undefined;
+    return { ok: true, stored: true, leadId };
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error saving lead";
     return { ok: false, error: message };
