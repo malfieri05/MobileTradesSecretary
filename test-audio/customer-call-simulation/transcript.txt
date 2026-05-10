@@ -1,0 +1,8 @@
+01. customer_1: Hi, my RV is stuck at a gas station in Mesa and won't start. Can someone come out today?
+02. secretary_1: Absolutely, we can help with that. I can schedule a same-day mobile diagnostic. Can I get your name, callback number, and the RV make and model?
+03. customer_2: My name is David Ross, phone number 480-555-0198, and it's a 2018 Thor Freedom Elite.
+04. secretary_2: Thank you, David. Are you seeing any dashboard warning lights, and does the engine crank at all when you turn the key?
+05. customer_3: Yes, the battery light is on and it just clicks once. No crank after that.
+06. secretary_3: Got it. That sounds like a battery, starter, or charging-system issue. I have a technician available between 10 and noon. The diagnostic call-out is 100 dollars, and any repair is quoted before work starts. Would you like me to lock that in?
+07. customer_4: Yes please, book it.
+08. secretary_4: Perfect, you're confirmed for today between 10 and noon at the Mesa gas station location. You'll get a text confirmation shortly, and the technician will call when they're en route.

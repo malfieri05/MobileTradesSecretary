@@ -1,0 +1,154 @@
+import type { RetellCallPayload } from "@/src/lib/retellWebhook";
+
+export type LeadRecord = {
+  retell_call_id: string;
+  agent_id?: string;
+  from_number?: string;
+  to_number?: string;
+  direction?: string;
+  customer_name?: string;
+  callback_number?: string;
+  issue_summary?: string;
+  location_address?: string;
+  preferred_time_window?: string;
+  transcript?: string;
+  disconnection_reason?: string;
+  raw_payload: Record<string, unknown>;
+};
+
+function pickDynamic(vars: Record<string, string> | undefined): Partial<LeadRecord> {
+  if (!vars) return {};
+  const lower = Object.fromEntries(
+    Object.entries(vars).map(([k, v]) => [k.toLowerCase(), v])
+  );
+  return {
+    customer_name:
+      lower.customer_name ||
+      lower.full_name ||
+      lower.name ||
+      vars.customer_name,
+    callback_number:
+      lower.callback_number ||
+      lower.phone ||
+      lower.callback_phone ||
+      vars.callback_number,
+    issue_summary:
+      lower.issue_summary ||
+      lower.issue_category ||
+      lower.issue ||
+      vars.issue_summary,
+    location_address:
+      lower.location_address ||
+      lower.address ||
+      lower.location ||
+      vars.location_address,
+    preferred_time_window:
+      lower.preferred_time_window ||
+      lower.time_window ||
+      vars.preferred_time_window,
+  };
+}
+
+export function buildLeadFromRetellCall(
+  call: RetellCallPayload,
+  envelope: Record<string, unknown>
+): LeadRecord | null {
+  const callId = call.call_id;
+  if (!callId) return null;
+
+  const dyn = pickDynamic(call.retell_llm_dynamic_variables);
+
+  const record: LeadRecord = {
+    retell_call_id: callId,
+    raw_payload: envelope as Record<string, unknown>,
+  };
+
+  const assignIfNonEmpty = (
+    key: keyof LeadRecord,
+    value: string | undefined
+  ) => {
+    if (value !== undefined && String(value).trim() !== "") {
+      (record as Record<string, unknown>)[key as string] = value;
+    }
+  };
+
+  assignIfNonEmpty("agent_id", call.agent_id);
+  assignIfNonEmpty("from_number", call.from_number);
+  assignIfNonEmpty("to_number", call.to_number);
+  assignIfNonEmpty("direction", call.direction);
+  assignIfNonEmpty("transcript", call.transcript);
+  assignIfNonEmpty("disconnection_reason", call.disconnection_reason);
+
+  assignIfNonEmpty("customer_name", dyn.customer_name);
+  assignIfNonEmpty("callback_number", dyn.callback_number);
+  assignIfNonEmpty("issue_summary", dyn.issue_summary);
+  assignIfNonEmpty("location_address", dyn.location_address);
+  assignIfNonEmpty("preferred_time_window", dyn.preferred_time_window);
+
+  return record;
+}
+
+export type SaveLeadResult = { ok: true; stored: boolean } | { ok: false; error: string };
+
+export async function saveLead(lead: LeadRecord): Promise<SaveLeadResult> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !serviceKey) {
+    console.info("[leads] SUPABASE not configured; lead payload:", JSON.stringify(lead));
+    return { ok: true, stored: false };
+  }
+
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const supabase = createClient(url, serviceKey);
+
+    const nowIso = new Date().toISOString();
+
+    const { data: existing } = await supabase
+      .from("leads")
+      .select("raw_payload")
+      .eq("retell_call_id", lead.retell_call_id)
+      .maybeSingle();
+
+    const prevPayload =
+      (existing?.raw_payload as Record<string, unknown> | null) ?? {};
+    const mergedPayload = { ...prevPayload, ...lead.raw_payload };
+
+    const row: Record<string, unknown> = {
+      retell_call_id: lead.retell_call_id,
+      raw_payload: mergedPayload,
+      updated_at: nowIso,
+    };
+
+    const addIfPresent = (key: string, value: string | undefined) => {
+      if (value !== undefined && String(value).trim() !== "") {
+        row[key] = value;
+      }
+    };
+
+    addIfPresent("agent_id", lead.agent_id);
+    addIfPresent("from_number", lead.from_number);
+    addIfPresent("to_number", lead.to_number);
+    addIfPresent("direction", lead.direction);
+    addIfPresent("customer_name", lead.customer_name);
+    addIfPresent("callback_number", lead.callback_number);
+    addIfPresent("issue_summary", lead.issue_summary);
+    addIfPresent("location_address", lead.location_address);
+    addIfPresent("preferred_time_window", lead.preferred_time_window);
+    addIfPresent("transcript", lead.transcript);
+    addIfPresent("disconnection_reason", lead.disconnection_reason);
+
+    const { error } = await supabase.from("leads").upsert(row, {
+      onConflict: "retell_call_id",
+    });
+
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true, stored: true };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Unknown error saving lead";
+    return { ok: false, error: message };
+  }
+}
