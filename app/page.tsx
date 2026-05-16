@@ -1,7 +1,13 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
     <main>
       <h1>AI Secretary API</h1>
+      <p>
+        <Link href="/dashboard">Open the service desk (owner dashboard)</Link> — leads, setup
+        URLs, and connection checks for local development.
+      </p>
       <p>
         Deploy this app to Vercel and point Retell webhooks at{" "}
         <code>/api/webhooks/retell</code>.

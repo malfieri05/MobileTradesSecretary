@@ -88,6 +88,47 @@ export function buildLeadFromRetellCall(
   return record;
 }
 
+export type LeadListRow = Record<string, unknown>;
+
+export type ListLeadsResult =
+  | { ok: true; rows: LeadListRow[] }
+  | { ok: false; error: string; rows: LeadListRow[] };
+
+/** Read recent leads for the owner dashboard (server-side only; uses service role). */
+export async function listLeads(limit = 100): Promise<ListLeadsResult> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !serviceKey) {
+    return {
+      ok: false,
+      error:
+        "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to .env.local.",
+      rows: [],
+    };
+  }
+
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const supabase = createClient(url, serviceKey);
+
+    const { data, error } = await supabase
+      .from("leads")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      return { ok: false, error: error.message, rows: [] };
+    }
+
+    return { ok: true, rows: (data ?? []) as LeadListRow[] };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Unknown error loading leads";
+    return { ok: false, error: message, rows: [] };
+  }
+}
+
 export type SaveLeadResult =
   | { ok: true; stored: boolean; leadId?: string }
   | { ok: false; error: string };
@@ -140,6 +181,12 @@ export async function saveLead(lead: LeadRecord): Promise<SaveLeadResult> {
     addIfPresent("preferred_time_window", lead.preferred_time_window);
     addIfPresent("transcript", lead.transcript);
     addIfPresent("disconnection_reason", lead.disconnection_reason);
+
+    const issueSummaryText =
+      (typeof lead.issue_summary === "string" && lead.issue_summary.trim()) ||
+      (typeof row.issue_summary === "string" && row.issue_summary.trim()) ||
+      "";
+    row.issue_description = issueSummaryText || "Not captured yet";
 
     const { data, error } = await supabase
       .from("leads")
