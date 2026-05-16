@@ -16,6 +16,30 @@ export type LeadRecord = {
   raw_payload: Record<string, unknown>;
 };
 
+function mergeDynamicVarSources(call: RetellCallPayload): Record<string, string> | undefined {
+  const out: Record<string, string> = {};
+  const assign = (src: Record<string, string> | undefined) => {
+    if (!src) return;
+    for (const [k, v] of Object.entries(src)) {
+      if (v !== undefined && String(v).trim() !== "") out[k] = v;
+    }
+  };
+  assign(call.retell_llm_dynamic_variables);
+  assign(call.collected_dynamic_variables);
+  const custom = call.call_analysis?.custom_analysis_data;
+  if (custom) {
+    for (const [k, v] of Object.entries(custom)) {
+      if (v === null || v === undefined) continue;
+      if (typeof v === "string" && v.trim()) {
+        out[k] = v;
+      } else if (typeof v === "number" || typeof v === "boolean") {
+        out[k] = String(v);
+      }
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function pickDynamic(vars: Record<string, string> | undefined): Partial<LeadRecord> {
   if (!vars) return {};
   const lower = Object.fromEntries(
@@ -34,6 +58,7 @@ function pickDynamic(vars: Record<string, string> | undefined): Partial<LeadReco
       vars.callback_number,
     issue_summary:
       lower.issue_summary ||
+      lower.issue_description ||
       lower.issue_category ||
       lower.issue ||
       vars.issue_summary,
@@ -56,7 +81,7 @@ export function buildLeadFromRetellCall(
   const callId = call.call_id;
   if (!callId) return null;
 
-  const dyn = pickDynamic(call.retell_llm_dynamic_variables);
+  const dyn = pickDynamic(mergeDynamicVarSources(call));
 
   const record: LeadRecord = {
     retell_call_id: callId,
@@ -82,6 +107,12 @@ export function buildLeadFromRetellCall(
   assignIfNonEmpty("customer_name", dyn.customer_name);
   assignIfNonEmpty("callback_number", dyn.callback_number);
   assignIfNonEmpty("issue_summary", dyn.issue_summary);
+  if (
+    record.issue_summary === undefined ||
+    String(record.issue_summary).trim() === ""
+  ) {
+    assignIfNonEmpty("issue_summary", call.call_analysis?.call_summary?.trim());
+  }
   assignIfNonEmpty("location_address", dyn.location_address);
   assignIfNonEmpty("preferred_time_window", dyn.preferred_time_window);
 

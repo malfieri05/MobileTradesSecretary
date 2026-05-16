@@ -51,6 +51,12 @@ export type RetellCallPayload = {
   direction?: string;
   transcript?: string;
   retell_llm_dynamic_variables?: Record<string, string>;
+  /** Flow / extract-variable data; populated after the call ends (Retell get-call / webhooks). */
+  collected_dynamic_variables?: Record<string, string>;
+  call_analysis?: {
+    call_summary?: string;
+    custom_analysis_data?: Record<string, unknown>;
+  };
   metadata?: Record<string, unknown>;
   start_timestamp?: number;
   end_timestamp?: number;
