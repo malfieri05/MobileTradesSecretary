@@ -3,9 +3,10 @@ import {
   type RetellWebhookPayload,
 } from "@/src/lib/retellWebhook";
 import { buildLeadFromRetellCall, saveLead } from "@/src/lib/leads";
+import { maybeNotifyOwnerAfterLeadSave } from "@/src/lib/leadNotifications";
 
 export const runtime = "nodejs";
-export const maxDuration = 10;
+export const maxDuration = 30;
 
 /** Prefer high-signal events; avoid `transcript_updated` (high volume). */
 const PERSIST_EVENTS = new Set(["call_ended", "call_analyzed"]);
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
         console.error("[retell webhook] Lead save failed:", result.error);
         return new Response("Lead persist error", { status: 500 });
       }
+      await maybeNotifyOwnerAfterLeadSave(lead, event);
     }
   }
 

@@ -79,6 +79,9 @@ export default async function DashboardPage() {
   );
   const hasRetellWebhook = Boolean(process.env.RETELL_API_KEY);
   const hasRetellTool = Boolean(process.env.RETELL_TOOL_SECRET);
+  const hasOwnerEmail = Boolean(
+    process.env.RESEND_API_KEY && process.env.OWNER_NOTIFICATION_EMAIL
+  );
 
   return (
     <div className={styles.page}>
@@ -123,6 +126,9 @@ export default async function DashboardPage() {
           </span>
           <span className={`${styles.pill} ${hasRetellTool ? styles.pillOk : styles.pillBad}`}>
             Retell create-lead tool
+          </span>
+          <span className={`${styles.pill} ${hasOwnerEmail ? styles.pillOk : styles.pillBad}`}>
+            Owner email (Resend)
           </span>
         </div>
       </section>

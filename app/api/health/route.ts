@@ -9,6 +9,9 @@ export async function GET() {
     ),
     retellWebhook: Boolean(process.env.RETELL_API_KEY),
     retellToolSecret: Boolean(process.env.RETELL_TOOL_SECRET),
+    ownerEmail: Boolean(
+      process.env.RESEND_API_KEY && process.env.OWNER_NOTIFICATION_EMAIL
+    ),
     elevenlabs: Boolean(process.env.ELEVENLABS_API_KEY),
   });
 }
